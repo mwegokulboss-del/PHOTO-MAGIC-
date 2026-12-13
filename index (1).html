@@ -1,0 +1,124 @@
+<!DOCTYPE html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<style>
+*{box-sizing:border-box;margin:0;font-family:sans-serif}
+body{background:#14121d;color:#fff}
+section{display:none;min-height:100vh;padding:18px 18px 90px}
+section.on{display:block}
+button,input[type=text]{border:0;border-radius:14px;padding:12px 16px;background:#8883;color:inherit;font-size:15px}
+.g{background:linear-gradient(100deg,#9b4dff,#ec4899,#ffa05c);color:#fff;font-weight:700}
+.wide{width:100%;margin:14px 0}
+.row{display:flex;gap:8px;overflow-x:auto;margin:12px 0;align-items:center}
+.row>*{flex:none}
+.top{display:flex;justify-content:space-between;align-items:center}
+.grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.card{height:100px;border-radius:16px;display:flex;align-items:end;padding:10px;font-weight:700;text-shadow:0 1px 4px #000}
+canvas{display:block;max-width:100%;max-height:48vh;margin:12px auto;border-radius:16px;touch-action:none}
+input[type=range]{width:100%;accent-color:#3b82f6;margin:6px 0 14px}
+#s0{background:linear-gradient(160deg,#5b21b6,#c026d3 40%,#f43f5e 65%,#ffb36b);text-align:center;padding-top:14vh}
+#s0.on h1{font-size:40px}
+#s3{background:#f8f8fa;color:#1f2030;accent-color:#5b21d6}
+#s4{background:#f6f7fb;color:#111}
+.blue{background:#2f6fe0;color:#fff}
+.sel{outline:3px solid #7c3aed}
+nav{position:fixed;bottom:0;left:0;right:0;display:none;background:#1d1a29}
+nav button{flex:1;background:none}
+#msg{position:fixed;top:12px;left:10%;right:10%;background:#000d;color:#fff;padding:12px;border-radius:12px;text-align:center;display:none;z-index:9}
+</style>
+<div id="msg"></div><input id="file" type="file" accept="image/*" hidden>
+
+<section id="s0" class="on"><h1>Photo Magic</h1><div style="font-size:130px;margin:6vh">📷</div><p style="font-size:24px">Edit Like A Pro</p>
+<button class="wide" style="background:#fff;color:#a23aa8;border-radius:40px;font-size:22px;margin-top:8vh" onclick="go(1)">Get Started</button></section>
+
+<section id="s1"><h1>Hello<br>Creator</h1><p style="opacity:.6">Ready to create something amazing?</p>
+<input type="text" class="wide" placeholder="Search tools, templates, effects..." oninput="find(this.value)">
+<div class="row" id="tools"><button class="g" onclick="start(2,'auto')">✨ AI Edit</button><button onclick="start(3)">Filters</button><button onclick="start(4)">Background</button><button onclick="start(2,'retouch')">Retouch</button></div>
+<h3>Trending Templates</h3><br><div class="grid" id="tpl"></div>
+<button class="g wide" style="border-radius:30px" onclick="start(2)">＋ Create New</button></section>
+
+<section id="s2"><div class="top"><button onclick="go(1)">‹</button><h2>Edit</h2><button onclick="go(4)">Done</button></div>
+<div class="stage"></div>
+<div class="row"><button onpointerdown="draw(1)" onpointerup="draw()" onpointercancel="draw()">◐ Hold for Before</button><button onclick="reset()">Reset</button></div>
+<div id="adj">Brightness<input type="range" data-k="b">Contrast<input type="range" data-k="c">Saturation<input type="range" data-k="s"></div>
+<div class="row"><button onclick="crop()">⛶ Crop</button><button onclick="S.rot=(S.rot+1)%4;draw()">⟳ Rotate</button><button onclick="go(3)">Filters</button><button onclick="addText(prompt('Text'))">T Text</button><button onclick="S.smooth=!S.smooth;draw()">🖌 Retouch</button></div>
+<div class="row" id="stk" style="font-size:28px"></div><small>Drag on the photo to move the last text or sticker.</small></section>
+
+<section id="s3"><div class="top"><button onclick="go(2)">‹</button><h2>Filters &amp; Effects</h2><button onclick="go(4)">Done</button></div>
+<div class="stage"></div><h3>Filters</h3><div class="row" id="fl"></div>
+Intensity <b id="pc">65%</b><input type="range" value="65" style="accent-color:#5b21d6" oninput="S.i=this.value/100;pc.textContent=this.value+'%';draw()"></section>
+
+<section id="s4"><div class="top"><button onclick="go(2)">‹</button><h2>Editor</h2><button class="blue" onclick="out(1)">⇧ Export</button></div>
+<div class="stage"></div><button class="wide" onclick="cut()">✨ AI Remove Background</button>
+<h3>Backgrounds</h3><div class="row" id="bgs"></div><h3>Quality</h3>
+<div class="row"><button id="hd" class="blue" onclick="quality(0)">HD</button><button id="uhd" onclick="quality(1)">4K 👑</button></div>
+<div class="row"><button onclick="out(0)">⤓ Save to Gallery</button><button class="blue" onclick="out(1)">⇧ Share</button></div></section>
+
+<section id="s5"><h2>My Projects</h2><br><div class="grid" id="prj"></div></section>
+<section id="s6"><h2>Profile</h2><p id="plan" style="margin:16px 0"></p><p>Premium: 4K export, Neon and Gold filters, no watermark.</p><button class="g wide" onclick="premium()">👑 Turn Premium on / off (demo)</button></section>
+
+<nav id="nav"><button onclick="go(1)">🏠<br>Home</button><button onclick="go(5)">🗂<br>Projects</button><button onclick="start(2,'auto')">✨<br>AI</button><button onclick="go(6)">👤<br>Profile</button></nav>
+<script>
+const $=id=>document.getElementById(id),cv=document.createElement('canvas');
+const F={Original:'',Cinematic:'contrast(1.2) saturate(.85) hue-rotate(-12deg)',Vintage:'sepia(.6) contrast(.9)',Neon:'saturate(2) hue-rotate(35deg) contrast(1.15)','Black & White':'grayscale(1) contrast(1.1)',Beauty:'brightness(1.1) saturate(1.1) contrast(.95)',Gold:'sepia(.35) saturate(1.5) brightness(1.05)'};
+const PRO=['Neon','Gold'],BG={Beach:['#7ab8ee','#2a9fb5','#ead9b5'],City:['#526a99','#f0a878','#242a3a'],Mountains:['#5f8fd0','#e8eef5','#34495e'],Studio:['#777','#bbb','#ddd']};
+let S,img,dest,hd4=0,page=0,pro=false,pending,after;
+try{pro=localStorage.pro=='1'}catch(e){}
+function fresh(){S={b:50,c:50,s:50,f:'Original',i:.65,rot:0,ratio:0,smooth:false,items:[],bg:null,cut:null};document.querySelectorAll('[data-k]').forEach(e=>e.value=50)}
+function toast(t){$('msg').textContent=t;$('msg').style.display='block';setTimeout(()=>$('msg').style.display='none',2500)}
+function go(n){
+ if(n>1&&n<5&&!img){start(n);return}
+ page=n;document.querySelectorAll('section').forEach((s,i)=>s.classList.toggle('on',i==n));
+ $('nav').style.display=[1,5,6].includes(n)?'flex':'none';
+ const st=$('s'+n).querySelector('.stage');if(st){st.append(cv);draw()}
+ if(n==5)projects();
+ if(n==6)$('plan').textContent='Your plan: '+(pro?'Premium 👑':'Free');
+ scrollTo(0,0)
+}
+function back(){if(page<2)return false;go(page==3||page==4?2:1);return true}
+function start(n,act){dest=n;after=act;$('file').value='';$('file').click()}
+$('file').onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{const i=new Image();i.onload=()=>{img=i;fresh();
+ if(pending)S.f=pending;pending=null;
+ if(after=='auto'){S.b=54;S.c=56;S.s=58;document.querySelectorAll('[data-k]').forEach(x=>x.value=S[x.dataset.k])}
+ if(after=='retouch')S.smooth=true;go(dest)};i.onerror=()=>toast('Cannot open this photo');i.src=r.result};r.readAsDataURL(f)};
+function scene(x,w,h){const c=BG[S.bg],g=x.createLinearGradient(0,0,0,h);g.addColorStop(0,c[0]);g.addColorStop(.65,c[1]);g.addColorStop(.66,c[2]);g.addColorStop(1,c[2]);x.fillStyle=g;x.fillRect(0,0,w,h);x.fillStyle=c[2];
+ if(S.bg=='City')for(let i=0;i<12;i++)x.fillRect(i*w/12,h*(.35+(i*7%5)*.06),w/14,h);
+ if(S.bg=='Mountains'){x.beginPath();x.moveTo(0,h*.65);[.3,.6,.25,.55,.35,.65].forEach((y,i)=>x.lineTo(w*i/5,h*y));x.lineTo(w,h);x.lineTo(0,h);x.fill()}}
+function render(c,size,raw){
+ const src=(!raw&&S.cut)||img,side=S.rot%2,W=side?img.height:img.width,H=side?img.width:img.height;
+ const R=[W/H,1,.8,16/9][raw?0:S.ratio],cw=Math.min(W,H*R),ch=cw/R,k=size/Math.max(cw,ch);
+ const w=c.width=Math.round(cw*k),h=c.height=Math.round(ch*k),t=document.createElement('canvas');t.width=w;t.height=h;
+ const q=t.getContext('2d'),x=c.getContext('2d');
+ if(!raw&&S.bg&&S.cut)scene(q,w,h);
+ q.translate(w/2,h/2);q.rotate(S.rot*Math.PI/2);q.drawImage(src,-img.width*k/2,-img.height*k/2,img.width*k,img.height*k);
+ if(raw){x.drawImage(t,0,0);return}
+ const a=`brightness(${S.b*2}%) contrast(${S.c*2}%) saturate(${S.s*2}%)`;
+ x.filter=a;x.drawImage(t,0,0);
+ if(F[S.f]){x.globalAlpha=S.i;x.filter=a+' '+F[S.f];x.drawImage(t,0,0)}
+ if(S.smooth){x.globalAlpha=.35;x.filter=a+' blur('+Math.max(1,w/400)+'px)';x.drawImage(t,0,0)}
+ x.filter='none';x.globalAlpha=1;x.textAlign='center';x.textBaseline='middle';x.fillStyle='#fff';x.shadowColor='#000';x.shadowBlur=w/100;
+ S.items.forEach(o=>{x.font='bold '+w/(o.big?6:12)+'px sans-serif';x.fillText(o.t,o.x*w,o.y*h)})
+}
+function draw(before){if(img)render(cv,1000,before===1)}
+function addText(t,big){if(t){S.items.push({t,big,x:.5,y:.5});draw()}}
+cv.onpointerdown=cv.onpointermove=e=>{const o=S.items.at(-1);if(!o||!e.buttons&&e.type!='pointerdown')return;const r=cv.getBoundingClientRect();o.x=(e.clientX-r.left)/r.width;o.y=(e.clientY-r.top)/r.height;draw()};
+function crop(){S.ratio=(S.ratio+1)%4;toast(['Original','1:1','4:5','16:9'][S.ratio]);draw()}
+function reset(){const c=S.cut;fresh();S.cut=c;draw()}
+function cut(){if(S.cut)return toast('Background already removed');toast('Removing background...');const k=Math.min(1,1024/Math.max(img.width,img.height)),c=document.createElement('canvas');c.width=img.width*k;c.height=img.height*k;c.getContext('2d').drawImage(img,0,0,c.width,c.height);A.cutout(c.toDataURL('image/jpeg',.9).split(',')[1])}
+function masked(url){const m=new Image();m.onload=()=>{const c=document.createElement('canvas');c.width=img.width;c.height=img.height;const x=c.getContext('2d');x.drawImage(img,0,0);x.globalCompositeOperation='destination-in';x.drawImage(m,0,0,c.width,c.height);S.cut=c;draw();toast('Done')};m.src=url}
+function premium(){pro=!pro;try{localStorage.pro=pro?'1':''}catch(e){}go(6)}
+function need(){if(pro)return false;toast('Premium feature 👑');go(6);return true}
+function quality(q){if(q&&need())return;hd4=q;$('hd').className=q?'':'blue';$('uhd').className=q?'blue':''}
+function out(share){const c=document.createElement('canvas');render(c,hd4&&pro?3840:1920);
+ if(!pro){const x=c.getContext('2d');x.fillStyle='#fffa';x.font=c.width/30+'px sans-serif';x.fillText('Photo Magic',c.width*.03,c.height*.97)}
+ const t=document.createElement('canvas');t.width=300;t.height=300*c.height/c.width;t.getContext('2d').drawImage(c,0,0,t.width,t.height);pending=null;window.thumb=t.toDataURL('image/jpeg',.7);
+ A.save(c.toDataURL('image/jpeg',.95).split(',')[1],!!share)}
+function list(){try{return JSON.parse(localStorage.prj||'[]')}catch(e){return[]}}
+function saved(uri){toast('Saved to Gallery ✓');try{localStorage.prj=JSON.stringify([{uri,t:window.thumb},...list()].slice(0,20))}catch(e){}}
+function projects(){$('prj').innerHTML=list().length?'':'No projects yet. Save a photo and it shows here.';list().forEach(p=>{const i=new Image();i.src=p.t;i.style.width='100%';i.onclick=()=>A.open(p.uri);$('prj').append(i)})}
+function add(par,html,fn,cls,css){const b=document.createElement('button');b.innerHTML=html;b.className=cls||'';b.style.cssText=css||'';b.onclick=()=>fn(b);$(par).append(b)}
+[['Cinematic Neon','Cinematic','#1b1035,#e0368c'],['Golden Hour','Gold','#f6a04d,#4b5a3a'],['Food Aesthetic','Vintage','#6b3f22,#d9a566'],['Portrait Pro','Beauty','#a9c6f5,#f5a9d0'],['Travel Vibes','Original','#8cc8f0,#16718f'],['Product Clean','Black & White','#666,#ccc']].forEach(([n,f,g])=>add('tpl',n,()=>{if(PRO.includes(f)&&need())return;pending=f;start(3)},'card',`background:linear-gradient(150deg,${g})`));
+function find(v){document.querySelectorAll('#tpl button,#tools button').forEach(b=>b.style.display=b.textContent.toLowerCase().includes(v.toLowerCase())?'':'none')}
+Object.keys(F).forEach(n=>add('fl',n+(PRO.includes(n)?' 👑':''),b=>{if(PRO.includes(n)&&need())return;S.f=n;[...$('fl').children].forEach(e=>e.classList.toggle('sel',e==b));draw()}));
+Object.keys(BG).forEach(n=>add('bgs',n,()=>{S.bg=n;S.cut?draw():cut()},'',`background:linear-gradient(${BG[n]});height:70px;color:#fff;text-shadow:0 1px 3px #000`));
+['😀','😍','😎','❤️','⭐','🔥','🎉','🌸','👑'].forEach(e=>add('stk',e,()=>addText(e,1)));
+fresh();
+</script>
